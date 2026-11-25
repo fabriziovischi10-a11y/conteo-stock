@@ -86,6 +86,9 @@ h3{font-size:18px}
 .btn.danger{color:var(--bad);border-color:color-mix(in srgb,var(--bad) 40%,var(--line))}
 .btn.big{min-height:56px;font-size:18px;border-radius:12px;width:100%}
 .btn[disabled]{opacity:.5;cursor:not-allowed}
+tr.marca-verde>td{background:rgba(34,197,94,.22)!important}tr.marca-violeta>td{background:rgba(139,92,246,.24)!important}
+.mk{width:24px;height:24px;border-radius:50%;border:2px solid transparent;cursor:pointer;flex:none;opacity:.45;padding:0}.mk:hover{opacity:.8}.mk.on{opacity:1;box-shadow:0 0 0 3px #fff inset,0 0 0 2px currentColor}
+.mk-verde{background:#22c55e;color:#16a34a}.mk-violeta{background:#8b5cf6;color:#7c3aed}.mk[disabled]{cursor:not-allowed}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 .field{display:flex;flex-direction:column;gap:4px;min-width:0}
 .field input,.field select{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:8px 10px;min-height:40px;min-width:0}
@@ -1183,10 +1186,10 @@ function renderRes(){
         <td class="r num">${fmt(i.stock)}</td><td class="r" colspan="2"><div class="rowbtns" style="justify-content:flex-end"><label class="muted">Apto <input id="ae_cont" type="number" min="0" step="1" value="${i.contado != null ? (i.apto ?? i.contado) : ''}" aria-label="Cantidad apta"></label><label class="muted">No apto <input id="ae_noapto" type="number" min="0" step="1" value="${i.noApto || ''}" aria-label="Cantidad no apta"></label></div></td>
         <td colspan="3"><div class="rowbtns"><button class="btn primary" type="button" data-csave>Guardar</button>${i.contado != null ? '<button class="btn danger" type="button" data-cclear>Borrar conteo</button>' : ''}<button class="btn" type="button" data-ccancel>Cancelar</button></div></td></tr>`;
     }
-    return `<tr><td class="mono">${esc(i.cod)}</td><td class="mono">${esc(i.bar)}</td><td class="desc">${esc(i.desc)} ${i.extra ? '<span class="pill list">Agregado en el celular</span>' : ''}${i.pendienteDesde ? ` <span class="pill over">Pendiente del ${fmtDia(i.pendienteDesde)}</span>` : ''}${i.editado ? ' <span class="pill">Corregido</span>' : ''}</td>
+    return `<tr${i.marca === 'verde' || i.marca === 'violeta' ? ` class="marca-${i.marca}"` : ''}><td class="mono">${esc(i.cod)}</td><td class="mono">${esc(i.bar)}</td><td class="desc">${esc(i.desc)} ${i.extra ? '<span class="pill list">Agregado en el celular</span>' : ''}${i.pendienteDesde ? ` <span class="pill over">Pendiente del ${fmtDia(i.pendienteDesde)}</span>` : ''}${i.editado ? ' <span class="pill">Corregido</span>' : ''}</td>
       <td class="r num">${fmt(i.stock)}</td><td class="r num">${fmt(i.contado)}${i.noApto ? `<br><span class="muted" style="color:var(--bad)">${fmt(i.noApto)} no apto</span>` : ''}</td>
       <td class="r num diff ${d == null ? '' : d < 0 ? 'neg' : d > 0 ? 'pos' : 'zero'}">${fmtDiff(d)}</td><td class="muted num">${when}</td><td>${esc(i.contado != null ? i.contadoPor || '' : '')}${i.editadoPor ? `<br><span class="muted">corrigió ${esc(i.editadoPor)}</span>` : ''}</td>
-      <td><div class="rowbtns"><button class="btn" type="button" data-cedit="${esc(i.id)}" ${canWrite ? '' : 'disabled'}>Editar</button><button class="btn danger" type="button" data-del="${esc(i.id)}" ${canWrite ? '' : 'disabled'}>Quitar</button></div></td></tr>`;
+      <td><div class="rowbtns"><button class="mk mk-verde${i.marca === 'verde' ? ' on' : ''}" type="button" data-marca="verde" data-id="${esc(i.id)}" title="Pintar de verde (transcripto)" aria-label="Pintar de verde" aria-pressed="${i.marca === 'verde'}" ${canWrite ? '' : 'disabled'}></button><button class="mk mk-violeta${i.marca === 'violeta' ? ' on' : ''}" type="button" data-marca="violeta" data-id="${esc(i.id)}" title="Pintar de violeta" aria-label="Pintar de violeta" aria-pressed="${i.marca === 'violeta'}" ${canWrite ? '' : 'disabled'}></button><button class="btn" type="button" data-cedit="${esc(i.id)}" ${canWrite ? '' : 'disabled'}>Editar</button><button class="btn danger" type="button" data-del="${esc(i.id)}" ${canWrite ? '' : 'disabled'}>Quitar</button></div></td></tr>`;
   }).join('') || `<tr><td colspan="9" class="empty">${all.length ? 'Nada en este filtro.' : 'La lista está vacía. Armala en “Armar lista”.'}</td></tr>`;
   renderClose(false);
 }
@@ -1221,6 +1224,12 @@ $('resBody').addEventListener('keydown', e => {
   if (e.key === 'Escape' && adminEdit){ adminEdit = null; renderRes(); }
 });
 $('resBody').addEventListener('click', async e => {
+  /* 2026-11-25: pintar el renglón de verde o violeta (para marcar lo ya transcripto). Otro toque en el mismo color lo despinta. Se guarda en el producto (campo marca) y lo ven todos. */
+  const mk = e.target.closest('[data-marca]');
+  if (mk){ const it = items.get(mk.dataset.id); if (!it || !db) return; const v = it.marca === mk.dataset.marca ? '' : mk.dataset.marca;
+    it.marca = v; renderRes();
+    try { await db.doc(IC() + '/' + mk.dataset.id).update({ marca: v, marcaPor: me.name || '', marcaEn: new Date().toISOString() }); } catch (err) { toast(writeErr(err)); }
+    return; }
   const ce = e.target.closest('[data-cedit]');
   if (ce){ adminEdit = { kind:'items', id:ce.dataset.cedit }; $('resStatus').textContent = ''; renderRes(); $('ae_cont')?.focus(); return; }
   if (e.target.closest('[data-ccancel]')){ adminEdit = null; renderRes(); return; }
